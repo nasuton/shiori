@@ -5,6 +5,7 @@ function hydrate(){document.querySelectorAll('[data-icon]').forEach(el=>el.inner
 const $=s=>document.querySelector(s);const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={want:'読みたい',reading:'読書中',done:'読了'};
 
+const shelfSeries=$('#shelf-series');
 const seriesCategory=$('#series-category');
 let books=[],seriesData=[],stats={total:0,reading:0,want:0,done:0,series:0};
 let view='shelf',status='all',query='',sort='new',page=1,pagination={page:1,pages:1,total:0,pageSize:24};
@@ -25,11 +26,19 @@ function cover(b){return '<div class="cover '+(b.color||'sage')+'" aria-hidden="
 function stars(b){return b.rating?'<div class="stars" aria-label="評価 '+b.rating+' / 5">'+'★'.repeat(b.rating)+'<span style="opacity:.22">'+'★'.repeat(5-b.rating)+'</span></div>':'<div class="stars unrated">'+(b.status==='want'?'これから出会う一冊':'まだ評価はありません')+'</div>';}
 const categoryLabels={novel:'小説',manga:'マンガ'},mediumLabels={digital:'電子',paper:'紙'};
 function bookTags(b){const tags=[];if(categoryLabels[b.category])tags.push('<span class="book-meta-tag" aria-label="種別：'+categoryLabels[b.category]+'">'+categoryLabels[b.category]+'</span>');if(mediumLabels[b.medium])tags.push('<span class="book-meta-tag" aria-label="媒体：'+mediumLabels[b.medium]+'">'+mediumLabels[b.medium]+'</span>');return tags.length?'<span class="book-meta">'+tags.join('')+'</span>':'';}
-function card(b){return '<button class="book-card" data-book="'+escape(b.id)+'" aria-label="'+escape(b.title)+'の詳細を見る"><div class="book-top">'+cover(b)+'<div class="book-info">'+badge(b)+'<h3>'+escape(b.title)+'</h3><div class="author">'+escape(b.author||'著者未登録')+'</div>'+stars(b)+'</div></div>'+bookTags(b)+'<div class="book-bottom">'+icon(b.series?'layers':b.finished?'check':'book')+'<span class="series-name">'+(b.series?escape(b.series)+' · 第'+b.volume+'巻':b.finished?'読了 '+escape(b.finished.replaceAll('-','.')):'一冊の物語')+'</span><span class="arrow">'+icon('arrow')+'</span></div></button>';}
+function seriesCaption(book){
+ if(typeof book.series!=='string'||!/\P{White_Space}/u.test(book.series))return '';
+ const volume=book.volume;
+ return escape(book.series)+(volume==null||volume===''?'':' · 第'+escape(volume)+'巻');
+}
+function card(b){
+ const series=seriesCaption(b);
+ return '<button class="book-card" data-book="'+escape(b.id)+'" aria-label="'+escape(b.title)+'の詳細を見る"><div class="book-top">'+cover(b)+'<div class="book-info">'+badge(b)+'<h3>'+escape(b.title)+'</h3><div class="author">'+escape(b.author||'著者未登録')+'</div>'+stars(b)+'</div></div>'+bookTags(b)+'<div class="book-bottom">'+icon(series?'layers':b.finished?'check':'book')+'<span class="series-name">'+(series||(b.finished?'読了 '+escape(b.finished.replaceAll('-','.')):'一冊の物語'))+'</span><span class="arrow">'+icon('arrow')+'</span></div></button>';}
 
 function renderNotice(){const el=$('#notice');el.classList.toggle('error',!!loadError);el.hidden=!loadError;if(loadError)el.innerHTML='<strong>記録を読み込めませんでした</strong><span>'+escape(loadError)+'</span><button class="text-btn" id="retry">もう一度読み込む</button>';}
 function render(){
  const names={shelf:'私の本棚',series:'シリーズ',journal:'読書ノート'};
+ shelfSeries.hidden=view!=='shelf';
  seriesCategory.hidden=view!=='series';
  $('#crumb').textContent=names[view];$('#section-title').innerHTML=names[view]+' <span id="total-label"></span>';
  $('#page-title').textContent=view==='series'?'物語のつづきも、この棚に。':view==='journal'?'読み終えたあとも、物語は続く。':'今日も、本のある暮らし。';
@@ -58,7 +67,7 @@ function renderContent(){
  let html='';
  $('#total-label').textContent=pagination.total.toLocaleString()+(view==='series'?' シリーズ':view==='journal'?' 件':' 冊');
  if(view==='shelf'){
-  html=books.length?'<div class="book-grid">'+books.map(card).join('')+'</div>':stats.total?empty('該当する本が見つかりません','検索語や読書状況を変えて、お探しください。',true):empty('まだ記録はありません。','登録済みの読書記録が、ここに並びます。');
+  html=books.length?'<div class="book-grid">'+books.map(card).join('')+'</div>':stats.total?empty('該当する本が見つかりません','検索語や絞り込み条件を変えて、お探しください。',true):empty('まだ記録はありません。','登録済みの読書記録が、ここに並びます。');
  }else if(view==='series'){
   html=seriesData.length?'<p class="filtered-summary">条件に合う本を含むシリーズを表示しています。冊数は各シリーズの全登録巻が対象です。</p><div class="series-grid">'+seriesData.map(g=>'<button class="series-card" data-series="'+escape(g.name)+'"><div class="series-art">'+g.items.map(cover).join('')+'</div><div class="series-content"><div class="series-heading"><h3>'+escape(g.name)+'</h3>'+icon('arrow')+'</div><div class="series-meta">'+escape(g.items[0]?.author||'著者未登録')+' · 登録 '+g.count.toLocaleString()+' 冊</div><div class="progress-row"><span>'+g.done.toLocaleString()+' / '+g.count.toLocaleString()+' 冊 読了</span><span>'+Math.round(g.done/g.count*100)+'%</span></div><div class="progress-track"><i style="width:'+g.done/g.count*100+'%"></i></div></div></button>').join('')+'</div>':stats.series?empty('該当するシリーズがありません','検索条件を変えて、お探しください。',true):empty('シリーズはまだありません。','「シリーズ名」と「巻数」をもつ本が、<br>ここに巻数順でまとまります。');
  }else{
@@ -69,6 +78,7 @@ function renderContent(){
 async function load({scroll=false}={}){
  const seq=++requestSeq;loadController?.abort();loadController=new AbortController();loading=true;loadError='';render();
  const params=new URLSearchParams({view,status,q:query,sort,page:String(page),pageSize:'24'});
+ if(view==='shelf'&&shelfSeries.value)params.set('seriesFilter',shelfSeries.value);
  if(view==='series'&&seriesCategory.value)params.set('category',seriesCategory.value);
  try{const result=await api('/api/books?'+params,{signal:loadController.signal});if(seq!==requestSeq)return;books=result.books;seriesData=result.series;stats=result.stats;pagination=result;page=result.page;}
  catch(e){if(seq!==requestSeq)return;loadError=e.name==='AbortError'?'読み込みを中断しました。':e.message;}
@@ -76,7 +86,7 @@ async function load({scroll=false}={}){
 }
 function formatDate(d){return d?escape(d.replaceAll('-','.')):'—';}
 function bookDetail(book){
- const rows=[['著者',escape(book.author||'著者未登録')],['種別',categoryLabels[book.category]||'未設定'],['媒体',mediumLabels[book.medium]||'未設定'],['シリーズ',book.series?escape(book.series)+' · 第'+book.volume+'巻':'—'],['読書状況',labels[book.status]||'—'],['評価',book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'未評価'],['読み始めた日',formatDate(book.started)],['読了日',formatDate(book.finished)]];
+ const rows=[['著者',escape(book.author||'著者未登録')],['種別',categoryLabels[book.category]||'未設定'],['媒体',mediumLabels[book.medium]||'未設定'],['シリーズ',seriesCaption(book)||'—'],['読書状況',labels[book.status]||'—'],['評価',book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'未評価'],['読み始めた日',formatDate(book.started)],['読了日',formatDate(book.finished)]];
  return '<div class="book-detail-top">'+cover(book)+'<dl class="book-detail-list">'+rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl></div><section class="book-notes"><h3>感想・メモ</h3>'+(book.notes?'<p>'+escape(book.notes).replace(/\n/g,'<br>')+'</p>':'<p class="book-notes-empty">感想・メモはありません。</p>')+'</section>';
 }
 function renderBook(state,book){
@@ -123,6 +133,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#retry')){load();return;}
  if(e.target.closest('#retry-detail')){openSeries(detailSeries);return;}
  if(e.target.closest('#clear-filter')){
+  if(view==='shelf')shelfSeries.value='';
   if(view==='series')seriesCategory.value='';
   status='all';$('#search').value='';runSearch();return;
  }
@@ -131,6 +142,7 @@ document.addEventListener('click',e=>{
 function runSearch(){clearTimeout(searchTimer);query=$('#search').value.trim();page=1;load();}
 $('#search').addEventListener('input',()=>{clearTimeout(searchTimer);query=$('#search').value.trim();requestSeq++;loadController?.abort();loading=true;loadError='';renderContent();searchTimer=setTimeout(runSearch,300);});
 $('#search').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runSearch();}});
+shelfSeries.addEventListener('change',runSearch);
 seriesCategory.addEventListener('change',runSearch);
 $('#sort').addEventListener('change',e=>{sort=e.target.value;runSearch();});
 render();load();
