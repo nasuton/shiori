@@ -29,7 +29,8 @@
 | 変数 | 説明 |
 | --- | --- |
 | `API_BASE_URL` | API サーバーのベース URL（例 `https://api.example.com`、末尾スラッシュなし） |
-| `API_TOKEN` | API 側で `API_TOKEN` を設定している場合のみ。`Authorization: Bearer` として送信 |
+| `API_TOKEN` | API と同じ認証トークン（必須） |
+| `API_TOKEN_AES_KEY` | API と共有する AES-256 鍵（必須）。`openssl rand -base64 32` で一度生成し、末尾の `=` を含めて設定 |
 | `PORT` | ローカルプレビューのポート（既定 5173） |
 
 ## ローカル確認
@@ -44,8 +45,10 @@ npm run build    # dist/ を生成
 1. リポジトリの Settings → Pages → Source を **GitHub Actions** にする
 2. Settings → Secrets and variables → Actions で
    - Variables: `API_BASE_URL`
-   - Secrets: `API_TOKEN`（使う場合）
+   - Secrets: `API_TOKEN` と `API_TOKEN_AES_KEY`
 3. `main` に push すると `.github/workflows/pages.yml` がビルドして公開します
-4. API 側の `CORS_ORIGIN` に Pages のオリジン（`https://<user>.github.io`）を設定します
+4. API 側の `CORS_ALLOWED_ORIGINS` に Pages のオリジン（`https://<user>.github.io`）を設定します
 
-`config.js` は公開されるため、`API_TOKEN` は閲覧者から見えます。秘匿が必要な用途には使わないでください。
+各 API リクエストの直前に、ブラウザが新しい IV を生成し、Web Crypto の AES-256-GCM でトークンを暗号化して送信します。ローカルでは `localhost`、本番ではページと API の両方に HTTPS を使用してください。
+
+静的配信される `config.js` から、閲覧者はトークンと鍵の両方を取得できます。取得したヘッダーは再送できます。設定を変更した際は閲覧ページを再ビルドして配信し、同じ設定の API を再起動してください。

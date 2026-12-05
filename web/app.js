@@ -1,4 +1,4 @@
-'use strict';
+import { createAuthorization } from './auth.js';
 const icons={copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',library:'<path d="M4 4v16M8 4v16M12 5l5-1 4 15-5 1z"/>',layers:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',notebook:'<path d="M6 3h13v18H6zM3 7h5M3 12h5M3 17h5M11 8h5M11 12h5"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 16v1"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',plus:'<path d="M12 5v14M5 12h14"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',x:'<path d="m6 6 12 12M6 18 18 6"/>',book:'<path d="M12 5C8 2 3 3 3 3v16s5-1 9 2c4-3 9-2 9-2V3s-5-1-9 2Zm0 0v16"/>',check:'<path d="m5 12 4 4L19 6"/><path d="M21 12v8H3V3h11"/>',bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',arrow:'<path d="m9 5 7 7-7 7"/>',pen:'<path d="m15 4 5 5M3 21l5-1L21 7l-5-5L3 15z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>'};
 function icon(name){return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name]||icons.book)+'</svg>';}
 function hydrate(){document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));}
@@ -11,9 +11,13 @@ let view='shelf',status='all',query='',sort='new',page=1,pagination={page:1,page
 let loadError='',loading=false,exporting=false,bookReturnFocus=null,detailSeries='',detailData=null,detailLoading=false;
 let requestSeq=0,loadController=null,searchTimer,bookSeq=0,detailSeq=0,toastTimer;
 hydrate();
-// config.js (generated from .env) sets window.SHIORI_CONFIG={apiBase,apiToken}; falls back to same-origin.
+// config.js is generated from the environment at build or preview startup.
 const config=window.SHIORI_CONFIG||{};const apiBase=String(config.apiBase||'').replace(/\/+$/,'');
-async function api(path='/api/books',options={}){const headers=new Headers(options.headers);if(config.apiToken)headers.set('Authorization','Bearer '+config.apiToken);const res=await fetch(apiBase+path,{...options,headers});let body;try{body=await res.json();}catch{throw Error('サーバーに接続できません。もう一度お試しください。');}if(!res.ok){const e=Error(body.error||'読み込めませんでした。');e.status=res.status;throw e;}const count=Array.isArray(body.books)?body.books.length:body.book?1:0;console.log('[API] '+path.split('?')[0]+' → '+count+'件'+(typeof body.total==='number'?'（全'+body.total+'件）':''));return body;}
+const authorization=createAuthorization(config);
+async function api(path='/api/books',options={}){
+ const headers=new Headers(options.headers);
+ headers.set('Authorization',await authorization());
+ const res=await fetch(apiBase+path,{...options,headers});let body;try{body=await res.json();}catch{throw Error('サーバーに接続できません。もう一度お試しください。');}if(!res.ok){const e=Error(body.error||'読み込めませんでした。');e.status=res.status;throw e;}const count=Array.isArray(body.books)?body.books.length:body.book?1:0;console.log('[API] '+path.split('?')[0]+' → '+count+'件'+(typeof body.total==='number'?'（全'+body.total+'件）':''));return body;}
 function notify(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3800);}
 function today(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function badge(b){return '<span class="badge '+b.status+'">'+labels[b.status]+'</span>';}

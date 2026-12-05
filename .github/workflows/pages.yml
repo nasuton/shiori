@@ -26,6 +26,7 @@ jobs:
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
           API_TOKEN: ${{ secrets.API_TOKEN }}
+          API_TOKEN_AES_KEY: ${{ secrets.API_TOKEN_AES_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
